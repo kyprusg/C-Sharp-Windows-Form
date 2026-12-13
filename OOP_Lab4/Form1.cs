@@ -19,7 +19,7 @@ namespace OOP_Lab4
         private ShapeType _currentShapeType = ShapeType.Circle;
         private Color _currentColor = Color.CornflowerBlue;
 
-        private const int MOVE_STEP = 5;
+        private const int MOVE_STEP = 6;
         private const int RESIZE_STEP = 6;
 
         public Form1()
@@ -36,8 +36,6 @@ namespace OOP_Lab4
 
         private void SetupMenusAndToolbar()
         {
-            menuStrip1.Items.Clear();
-            toolStrip1.Items.Clear();
 
             ToolStripMenuItem shapesMenu = new ToolStripMenuItem("Фигуры");
             AddShapeOption(shapesMenu, "Круг", ShapeType.Circle);
@@ -56,7 +54,7 @@ namespace OOP_Lab4
             menuStrip1.Items.Add(shapesMenu);
             menuStrip1.Items.Add(actionsMenu);
 
-            toolStrip1.Items.Add(new ToolStripSeparator());
+
 
             ToolStripButton btnColor = new ToolStripButton("Цвет");
             btnColor.BackColor = _currentColor;
