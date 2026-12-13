@@ -1,20 +1,19 @@
 ﻿using OOP_Lab4_VisualEditor;
 using System;
-using System.Collections.Generic;
-using System.ComponentModel;
-using System.Data;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Linq;
+using System.IO;
 using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Forms;
 
 namespace OOP_Lab4
 {
     public partial class Form1 : Form
     {
-        private MyStorage<Shape> _shapes = new MyStorage<Shape>();
+        private ShapeStorage _shapes = new ShapeStorage();
+        private readonly ShapeFactory _factory = new EditorShapeFactory();
+        private static readonly Size EditorMinimumSize = new Size(600, 450);
+        private ToolStripButton _colorButton;
 
         private ShapeType _currentShapeType = ShapeType.Circle;
         private Color _currentColor = Color.CornflowerBlue;
@@ -26,8 +25,8 @@ namespace OOP_Lab4
         {
             InitializeComponent();
 
-            this.Text = "Л.Р. 4 — Визуальный редактор (Стрелки: движение | Shift+Стрелки или +/-: размер | Del: удалить | Ctrl+Клик: мультивыбор)";
-            this.MinimumSize = new Size(600, 450);
+            this.Text = "Л.Р. 6 — Группировка и сохранение";
+            this.MinimumSize = EditorMinimumSize;
             this.KeyPreview = true;
 
             SetupMenusAndToolbar();
@@ -36,6 +35,11 @@ namespace OOP_Lab4
 
         private void SetupMenusAndToolbar()
         {
+            ToolStripMenuItem fileMenu = new ToolStripMenuItem("Файл");
+            AddMenuAction(fileMenu, "Открыть...", Keys.Control | Keys.O, OpenProject);
+            AddMenuAction(fileMenu, "Сохранить как...", Keys.Control | Keys.S, SaveProject);
+            menuStrip1.Items.Add(fileMenu);
+            MainMenuStrip = menuStrip1;
 
             ToolStripMenuItem shapesMenu = new ToolStripMenuItem("Фигуры");
             AddShapeOption(shapesMenu, "Круг", ShapeType.Circle);
@@ -49,23 +53,32 @@ namespace OOP_Lab4
             actionsMenu.DropDownItems.Add("Выбрать цвет...", null, OnChooseColorClick);
             actionsMenu.DropDownItems.Add("Выделить все (Ctrl+A)", null, OnSelectAllClick);
             actionsMenu.DropDownItems.Add("Удалить выбранные (Del)", null, OnDeleteClick);
+            AddMenuAction(actionsMenu, "Сгруппировать", Keys.Control | Keys.G, GroupSelected);
+            AddMenuAction(actionsMenu, "Разгруппировать", Keys.Control | Keys.Shift | Keys.G, UngroupSelected);
             actionsMenu.DropDownItems.Add("Очистить всё", null, OnClearAllClick);
 
             menuStrip1.Items.Add(shapesMenu);
             menuStrip1.Items.Add(actionsMenu);
 
-
-
-            ToolStripButton btnColor = new ToolStripButton("Цвет");
-            btnColor.BackColor = _currentColor;
-            btnColor.Click += OnChooseColorClick;
-            toolStrip1.Items.Add(btnColor);
+            _colorButton = new ToolStripButton("Цвет");
+            _colorButton.BackColor = _currentColor;
+            _colorButton.Click += OnChooseColorClick;
+            toolStrip1.Items.Add(_colorButton);
 
             ToolStripButton btnDelete = new ToolStripButton("Удалить (Del)");
             btnDelete.Click += OnDeleteClick;
             toolStrip1.Items.Add(btnDelete);
 
             UpdateToolbarSelection();
+        }
+
+        private static void AddMenuAction(ToolStripMenuItem menu, string title,
+                                          Keys shortcut, Action action)
+        {
+            ToolStripMenuItem item = new ToolStripMenuItem(title);
+            item.ShortcutKeys = shortcut;
+            item.Click += (sender, args) => action();
+            menu.DropDownItems.Add(item);
         }
 
         private void AddShapeOption(ToolStripMenuItem parentMenu, string title, ShapeType type)
@@ -183,37 +196,17 @@ namespace OOP_Lab4
 
         private Shape CreateShape(int x, int y)
         {
-            Shape shape;
-            switch (_currentShapeType)
-            {
-                case ShapeType.Circle:
-                    shape = new CircleShape(x, y, 70, _currentColor);
-                    break;
-                case ShapeType.Square:
-                    shape = new SquareShape(x, y, 70, _currentColor);
-                    break;
-                case ShapeType.Ellipse:
-                    shape = new EllipseShape(x, y, 90, 55, _currentColor);
-                    break;
-                case ShapeType.Rectangle:
-                    shape = new RectangleShape(x, y, 90, 55, _currentColor);
-                    break;
-                case ShapeType.Triangle:
-                    shape = new TriangleShape(x, y, 80, 70, _currentColor);
-                    break;
-                case ShapeType.Line:
-                    shape = new LineShape(x, y, 80, 60, _currentColor);
-                    break;
-                default:
-                    shape = new CircleShape(x, y, 70, _currentColor);
-                    break;
-            }
-
+            Shape shape = _factory.CreateShape(_currentShapeType.ToString(), x, y, _currentColor);
             shape.ClampToBounds(pictureBox1.ClientSize.Width, pictureBox1.ClientSize.Height);
             return shape;
         }
 
         private void PictureBox1_Resize(object sender, EventArgs e)
+        {
+            ClampShapesToCanvas();
+        }
+
+        private void ClampShapesToCanvas()
         {
             int w = pictureBox1.ClientSize.Width;
             int h = pictureBox1.ClientSize.Height;
@@ -322,6 +315,7 @@ namespace OOP_Lab4
                     shape.Resize(dw, dh, maxW, maxH);
                 }
             }
+            UpdateCanvasMinimum();
             pictureBox1.Invalidate();
         }
 
@@ -334,15 +328,14 @@ namespace OOP_Lab4
                     _shapes.RemoveAt(i);
                 }
             }
+            UpdateCanvasMinimum();
             pictureBox1.Invalidate();
         }
 
         private void ClearAllShapes()
         {
-            for (int i = _shapes.GetCount() - 1; i >= 0; i--)
-            {
-                _shapes.RemoveAt(i);
-            }
+            _shapes = new ShapeStorage();
+            UpdateCanvasMinimum();
             pictureBox1.Invalidate();
         }
 
@@ -352,6 +345,7 @@ namespace OOP_Lab4
             if (colorDialog1.ShowDialog() == DialogResult.OK)
             {
                 _currentColor = colorDialog1.Color;
+                _colorButton.BackColor = _currentColor;
 
                 for (int i = 0; i < _shapes.GetCount(); i++)
                 {
@@ -380,6 +374,157 @@ namespace OOP_Lab4
             {
                 _shapes.GetObject(i).SetSelected(false);
             }
+        }
+
+        private void GroupSelected()
+        {
+            Group group = new Group();
+            int lastSelected = -1;
+            for (int i = 0; i < _shapes.GetCount(); i++)
+            {
+                Shape shape = _shapes.GetObject(i);
+                if (shape.GetSelected())
+                {
+                    group.Add(shape);
+                    lastSelected = i;
+                }
+            }
+
+            if (group.Count < 2)
+                return;
+
+            // Сохраняем порядок детей. Группа займёт место верхней из выбранных фигур.
+            ShapeStorage result = new ShapeStorage();
+            for (int i = 0; i < _shapes.GetCount(); i++)
+            {
+                Shape shape = _shapes.GetObject(i);
+                if (!shape.GetSelected())
+                    result.Add(shape);
+                if (i == lastSelected)
+                    result.Add(group);
+            }
+            group.SetSelected(true);
+            _shapes = result;
+            UpdateCanvasMinimum();
+            pictureBox1.Invalidate();
+        }
+
+        private void UngroupSelected()
+        {
+            ShapeStorage result = new ShapeStorage();
+            for (int i = 0; i < _shapes.GetCount(); i++)
+            {
+                Shape shape = _shapes.GetObject(i);
+                Group group = shape as Group;
+                if (group == null || !group.GetSelected())
+                {
+                    result.Add(shape);
+                    continue;
+                }
+
+                // Один вызов снимает только внешний уровень; вложенные группы остаются группами.
+                for (int j = 0; j < group.Count; j++)
+                    result.Add(group.GetChild(j));
+            }
+            _shapes = result;
+            UpdateCanvasMinimum();
+            pictureBox1.Invalidate();
+        }
+
+        private void UpdateCanvasMinimum()
+        {
+            // Окно не должно сжимать рисунок сильнее, чем допускает размер крупнейшего объекта.
+            int minWidth = EditorMinimumSize.Width;
+            int minHeight = EditorMinimumSize.Height;
+            int frameWidth = Width - pictureBox1.ClientSize.Width;
+            int frameHeight = Height - pictureBox1.ClientSize.Height;
+            for (int i = 0; i < _shapes.GetCount(); i++)
+            {
+                Rectangle bounds = _shapes.GetObject(i).GetBounds();
+                minWidth = Math.Max(minWidth, bounds.Width + frameWidth);
+                minHeight = Math.Max(minHeight, bounds.Height + frameHeight);
+            }
+            MinimumSize = new Size(minWidth, minHeight);
+        }
+
+        private void SaveProject()
+        {
+            using (SaveFileDialog dialog = new SaveFileDialog())
+            {
+                dialog.Filter = "Текстовый рисунок (*.txt)|*.txt";
+                dialog.DefaultExt = "txt";
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                try
+                {
+                    using (StreamWriter writer = new StreamWriter(dialog.FileName, false, Encoding.UTF8))
+                        _shapes.Save(writer);
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                {
+                    ShowFileError("Не удалось сохранить рисунок.", ex);
+                }
+            }
+        }
+
+        private void OpenProject()
+        {
+            using (OpenFileDialog dialog = new OpenFileDialog())
+            {
+                dialog.Filter = "Текстовый рисунок (*.txt)|*.txt";
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return;
+
+                ShapeStorage loaded;
+                try
+                {
+                    using (StreamReader reader = new StreamReader(dialog.FileName, Encoding.UTF8))
+                    {
+                        loaded = ShapeStorage.Load(reader, _factory);
+                        if (!string.IsNullOrWhiteSpace(reader.ReadToEnd()))
+                            throw new FormatException("В конце файла найдены лишние данные.");
+                    }
+                }
+                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
+                                          ex is FormatException)
+                {
+                    ShowFileError("Не удалось открыть рисунок.", ex);
+                    return;
+                }
+
+                // Сначала расширяем поле, если это нужно для сохранённых координат.
+                FitLoadedCanvas(loaded);
+                // Подменяем текущий контейнер только после успешного чтения файла.
+                _shapes = loaded;
+                UpdateCanvasMinimum();
+                ClampShapesToCanvas();
+            }
+        }
+
+        private void FitLoadedCanvas(ShapeStorage loaded)
+        {
+            long width = Width;
+            long height = Height;
+            int frameWidth = Width - pictureBox1.ClientSize.Width;
+            int frameHeight = Height - pictureBox1.ClientSize.Height;
+            for (int i = 0; i < loaded.GetCount(); i++)
+            {
+                Rectangle bounds = loaded.GetObject(i).GetBounds();
+                width = Math.Max(width, (long)bounds.Right + frameWidth);
+                height = Math.Max(height, (long)bounds.Bottom + frameHeight);
+            }
+
+            Size screenSize = Screen.FromControl(this).WorkingArea.Size;
+            int newWidth = Math.Max(Width, (int)Math.Min(width, screenSize.Width));
+            int newHeight = Math.Max(Height, (int)Math.Min(height, screenSize.Height));
+            Size = new Size(newWidth, newHeight);
+        }
+
+        private void ShowFileError(string message, Exception error)
+        {
+            MessageBox.Show(this, message + Environment.NewLine + error.Message,
+                            "Рисунок", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 }
