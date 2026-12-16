@@ -14,20 +14,28 @@ namespace OOP_Lab4_VisualEditor
         private Color _color;
         private bool _isSelected;
 
-        private const int MinSize = 16;
+        private const int MIN_SIZE = 16;
 
         protected Shape(int x, int y, int width, int height, Color color)
         {
             _x = x;
             _y = y;
-            _width = Math.Max(width, MinSize);
-            _height = Math.Max(height, MinSize);
+            _width = Math.Max(width, MIN_SIZE);
+            _height = Math.Max(height, MIN_SIZE);
             _color = color;
         }
 
         public bool GetSelected() { return _isSelected; }
         public virtual void SetSelected(bool selected) { _isSelected = selected; }
-        public Color GetColor() { return _isSelected ? Color.Red : _color; }
+        public Color GetColor()
+        {
+            if (_isSelected)
+            {
+                return Color.Red;
+            }
+            return _color;
+        }
+
         public virtual void SetColor(Color color) { _color = color; }
 
         protected int GetX() { return _x; }
@@ -93,8 +101,8 @@ namespace OOP_Lab4_VisualEditor
         private Size GetResizedSize(int dw, int dh)
         {
             Size delta = GetResizeDelta(dw, dh);
-            return new Size(Math.Max(MinSize, _width + delta.Width),
-                            Math.Max(MinSize, _height + delta.Height));
+            return new Size(Math.Max(MIN_SIZE, _width + delta.Width),
+                            Math.Max(MIN_SIZE, _height + delta.Height));
         }
 
         internal virtual bool CanResize(int dw, int dh, int maxWidth, int maxHeight)
@@ -116,14 +124,14 @@ namespace OOP_Lab4_VisualEditor
         protected abstract void DrawShape(Graphics graphics);
         public abstract bool Contains(int px, int py);
 
-        internal abstract string FileTag { get; }
+        public abstract string GetName();
 
         internal virtual void Save(TextWriter writer, string indent)
         {
-            writer.WriteLine(indent + FileTag);
-            // Сохраняем исходный цвет фигур, даже когда выделение подсвечивает их красным.
-            writer.WriteLine(indent + string.Format(CultureInfo.InvariantCulture,
-                "{0} {1} {2} {3} {4:X8}", _x, _y, _width, _height, _color.ToArgb()));
+            writer.WriteLine(indent + GetName());
+            // У выделенной фигуры сохраняем её настоящий цвет.
+            string color = _color.ToArgb().ToString("X8");
+            writer.WriteLine(indent + _x + " " + _y + " " + _width + " " + _height + " " + color);
         }
 
         internal virtual void Load(TextReader reader, ShapeFactory factory)
@@ -132,20 +140,30 @@ namespace OOP_Lab4_VisualEditor
             if (line == null)
                 throw new FormatException("Отсутствуют параметры фигуры.");
 
-            string[] fields = line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
-            int x, y, width, height, argb;
-            if (fields.Length != 5 ||
-                !int.TryParse(fields[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out x) ||
-                !int.TryParse(fields[1], NumberStyles.Integer, CultureInfo.InvariantCulture, out y) ||
-                !int.TryParse(fields[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out width) ||
-                !int.TryParse(fields[3], NumberStyles.Integer, CultureInfo.InvariantCulture, out height) ||
-                fields[4].Length != 8 ||
-                !int.TryParse(fields[4], NumberStyles.HexNumber, CultureInfo.InvariantCulture, out argb) ||
-                width < MinSize || height < MinSize ||
-                x < width / 2 || y < height / 2 ||
-                (long)x + width - width / 2 > int.MaxValue ||
-                (long)y + height - height / 2 > int.MaxValue)
-                throw new FormatException("Некорректные параметры фигуры " + FileTag + ".");
+            char[] separators = { ' ', '\t' };
+            string[] fields = line.Split(separators, StringSplitOptions.RemoveEmptyEntries);
+            if (fields.Length != 5 || fields[4].Length != 8)
+            {
+                throw new FormatException("Ошибка в записи фигуры " + GetName());
+            }
+
+            int x = int.Parse(fields[0]);
+            int y = int.Parse(fields[1]);
+            int width = int.Parse(fields[2]);
+            int height = int.Parse(fields[3]);
+            int argb = int.Parse(fields[4], NumberStyles.HexNumber);
+
+            if (width < MIN_SIZE || height < MIN_SIZE)
+            {
+                throw new FormatException("Слишком маленькая фигура.");
+            }
+
+            long right = (long)x + width - width / 2;
+            long bottom = (long)y + height - height / 2;
+            if (x < width / 2 || y < height / 2 || right > int.MaxValue || bottom > int.MaxValue)
+            {
+                throw new FormatException("Неверные координаты фигуры.");
+            }
 
             _x = x;
             _y = y;

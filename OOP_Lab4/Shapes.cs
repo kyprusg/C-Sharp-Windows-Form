@@ -17,7 +17,7 @@ namespace OOP_Lab4_VisualEditor
     // прямоугольник и квадрат
     public class RectangleShape : Shape
     {
-        internal override string FileTag { get { return nameof(ShapeType.Rectangle); } }
+        public override string GetName() { return "Rectangle"; }
 
         public RectangleShape(int x, int y, int width, int height, Color color)
             : base(x, y, width, height, color)
@@ -43,7 +43,7 @@ namespace OOP_Lab4_VisualEditor
 
     public class SquareShape : RectangleShape
     {
-        internal override string FileTag { get { return nameof(ShapeType.Square); } }
+        public override string GetName() { return "Square"; }
 
         public SquareShape(int x, int y, int size, Color color)
             : base(x, y, size, size, color)
@@ -51,7 +51,15 @@ namespace OOP_Lab4_VisualEditor
         }
         protected override Size GetResizeDelta(int dw, int dh)
         {
-            int delta = dw != 0 ? dw : dh;
+            int delta;
+            if (dw != 0)
+            {
+                delta = dw;
+            }
+            else
+            {
+                delta = dh;
+            }
             return new Size(delta, delta);
         }
     }
@@ -59,7 +67,7 @@ namespace OOP_Lab4_VisualEditor
     // эллипс и круг
     public class EllipseShape : Shape
     {
-        internal override string FileTag { get { return nameof(ShapeType.Ellipse); } }
+        public override string GetName() { return "Ellipse"; }
 
         public EllipseShape(int x, int y, int width, int height, Color color)
             : base(x, y, width, height, color)
@@ -91,7 +99,7 @@ namespace OOP_Lab4_VisualEditor
 
     public class CircleShape : EllipseShape
     {
-        internal override string FileTag { get { return nameof(ShapeType.Circle); } }
+        public override string GetName() { return "Circle"; }
 
         public CircleShape(int x, int y, int diameter, Color color)
             : base(x, y, diameter, diameter, color)
@@ -100,7 +108,15 @@ namespace OOP_Lab4_VisualEditor
 
         protected override Size GetResizeDelta(int dw, int dh)
         {
-            int delta = dw != 0 ? dw : dh;
+            int delta;
+            if (dw != 0)
+            {
+                delta = dw;
+            }
+            else
+            {
+                delta = dh;
+            }
             return new Size(delta, delta);
         }
     }
@@ -108,7 +124,7 @@ namespace OOP_Lab4_VisualEditor
     // треугольник
     public class TriangleShape : Shape
     {
-        internal override string FileTag { get { return nameof(ShapeType.Triangle); } }
+        public override string GetName() { return "Triangle"; }
 
         public TriangleShape(int x, int y, int width, int height, Color color)
             : base(x, y, width, height, color)
@@ -158,7 +174,7 @@ namespace OOP_Lab4_VisualEditor
     // отрезок
     public class LineShape : Shape
     {
-        internal override string FileTag { get { return nameof(ShapeType.Line); } }
+        public override string GetName() { return "Line"; }
 
         public LineShape(int x, int y, int width, int height, Color color)
             : base(x, y, width, height, color)

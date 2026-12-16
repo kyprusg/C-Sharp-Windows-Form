@@ -11,8 +11,9 @@ namespace OOP_Lab4
     public partial class Form1 : Form
     {
         private ShapeStorage _shapes = new ShapeStorage();
-        private readonly ShapeFactory _factory = new EditorShapeFactory();
-        private static readonly Size EditorMinimumSize = new Size(600, 450);
+        private ShapeFactory _factory = new EditorShapeFactory();
+        private const int MIN_WIDTH = 600;
+        private const int MIN_HEIGHT = 450;
         private ToolStripButton _colorButton;
 
         private ShapeType _currentShapeType = ShapeType.Circle;
@@ -26,7 +27,7 @@ namespace OOP_Lab4
             InitializeComponent();
 
             this.Text = "Л.Р. 6 — Группировка и сохранение";
-            this.MinimumSize = EditorMinimumSize;
+            this.MinimumSize = new Size(MIN_WIDTH, MIN_HEIGHT);
             this.KeyPreview = true;
 
             SetupMenusAndToolbar();
@@ -36,8 +37,8 @@ namespace OOP_Lab4
         private void SetupMenusAndToolbar()
         {
             ToolStripMenuItem fileMenu = new ToolStripMenuItem("Файл");
-            AddMenuAction(fileMenu, "Открыть...", Keys.Control | Keys.O, OpenProject);
-            AddMenuAction(fileMenu, "Сохранить как...", Keys.Control | Keys.S, SaveProject);
+            AddMenuAction(fileMenu, "Открыть...", Keys.Control | Keys.O, OnOpenProjectClick);
+            AddMenuAction(fileMenu, "Сохранить как...", Keys.Control | Keys.S, OnSaveProjectClick);
             menuStrip1.Items.Add(fileMenu);
             MainMenuStrip = menuStrip1;
 
@@ -53,8 +54,8 @@ namespace OOP_Lab4
             actionsMenu.DropDownItems.Add("Выбрать цвет...", null, OnChooseColorClick);
             actionsMenu.DropDownItems.Add("Выделить все (Ctrl+A)", null, OnSelectAllClick);
             actionsMenu.DropDownItems.Add("Удалить выбранные (Del)", null, OnDeleteClick);
-            AddMenuAction(actionsMenu, "Сгруппировать", Keys.Control | Keys.G, GroupSelected);
-            AddMenuAction(actionsMenu, "Разгруппировать", Keys.Control | Keys.Shift | Keys.G, UngroupSelected);
+            AddMenuAction(actionsMenu, "Сгруппировать", Keys.Control | Keys.G, OnGroupSelectedClick);
+            AddMenuAction(actionsMenu, "Разгруппировать", Keys.Control | Keys.Shift | Keys.G, OnUngroupSelectedClick);
             actionsMenu.DropDownItems.Add("Очистить всё", null, OnClearAllClick);
 
             menuStrip1.Items.Add(shapesMenu);
@@ -72,12 +73,32 @@ namespace OOP_Lab4
             UpdateToolbarSelection();
         }
 
-        private static void AddMenuAction(ToolStripMenuItem menu, string title,
-                                          Keys shortcut, Action action)
+        private void OnOpenProjectClick(object sender, EventArgs e)
+        {
+            OpenProject();
+        }
+
+        private void OnSaveProjectClick(object sender, EventArgs e)
+        {
+            SaveProject();
+        }
+
+        private void OnGroupSelectedClick(object sender, EventArgs e)
+        {
+            GroupSelected();
+        }
+
+        private void OnUngroupSelectedClick(object sender, EventArgs e)
+        {
+            UngroupSelected();
+        }
+
+        private void AddMenuAction(ToolStripMenuItem menu, string title,
+                                          Keys shortcut, EventHandler handler)
         {
             ToolStripMenuItem item = new ToolStripMenuItem(title);
             item.ShortcutKeys = shortcut;
-            item.Click += (sender, args) => action();
+            item.Click += handler;
             menu.DropDownItems.Add(item);
         }
 
@@ -390,7 +411,7 @@ namespace OOP_Lab4
                 }
             }
 
-            if (group.Count < 2)
+            if (group.GetCount() < 2)
                 return;
 
             // Сохраняем порядок детей. Группа займёт место верхней из выбранных фигур.
@@ -423,7 +444,7 @@ namespace OOP_Lab4
                 }
 
                 // Один вызов снимает только внешний уровень; вложенные группы остаются группами.
-                for (int j = 0; j < group.Count; j++)
+                for (int j = 0; j < group.GetCount(); j++)
                     result.Add(group.GetChild(j));
             }
             _shapes = result;
@@ -434,8 +455,8 @@ namespace OOP_Lab4
         private void UpdateCanvasMinimum()
         {
             // Окно не должно сжимать рисунок сильнее, чем допускает размер крупнейшего объекта.
-            int minWidth = EditorMinimumSize.Width;
-            int minHeight = EditorMinimumSize.Height;
+            int minWidth = MIN_WIDTH;
+            int minHeight = MIN_HEIGHT;
             int frameWidth = Width - pictureBox1.ClientSize.Width;
             int frameHeight = Height - pictureBox1.ClientSize.Height;
             for (int i = 0; i < _shapes.GetCount(); i++)
@@ -461,7 +482,7 @@ namespace OOP_Lab4
                     using (StreamWriter writer = new StreamWriter(dialog.FileName, false, Encoding.UTF8))
                         _shapes.Save(writer);
                 }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException)
+                catch (Exception ex)
                 {
                     ShowFileError("Не удалось сохранить рисунок.", ex);
                 }
@@ -486,8 +507,7 @@ namespace OOP_Lab4
                             throw new FormatException("В конце файла найдены лишние данные.");
                     }
                 }
-                catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException ||
-                                          ex is FormatException)
+                catch (Exception ex)
                 {
                     ShowFileError("Не удалось открыть рисунок.", ex);
                     return;
