@@ -8,7 +8,6 @@ namespace OOP_Lab4_VisualEditor
     {
         private ShapeStorage _children = new ShapeStorage();
 
-        // Геометрия группы вычисляется по детям через GetBounds.
         internal Group() : base(0, 0, 0, 0, Color.Empty) { }
 
         public int GetCount() { return _children.GetCount(); }

@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Drawing;
 using System.IO;
 
 namespace OOP_Lab4_VisualEditor
@@ -32,7 +33,16 @@ namespace OOP_Lab4_VisualEditor
             ShapeStorage storage = new ShapeStorage();
             for (int i = 0; i < count; i++)
             {
-                Shape shape = factory.ReadShape(reader);
+                string tag = reader.ReadLine();
+                if (string.IsNullOrWhiteSpace(tag))
+                {
+                    throw new FormatException("Отсутствует тип фигуры.");
+                }
+
+                // Фабрика создаёт объект, а сам объект читает свои данные.
+                tag = tag.Trim();
+                Shape shape = factory.CreateShape(tag, 0, 0, Color.Empty);
+                shape.Load(reader, factory);
                 storage.Add(shape);
             }
             return storage;

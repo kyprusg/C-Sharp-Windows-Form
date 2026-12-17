@@ -401,6 +401,7 @@ namespace OOP_Lab4
         {
             Group group = new Group();
             int lastSelected = -1;
+            //собирает выделенные объекты в группу
             for (int i = 0; i < _shapes.GetCount(); i++)
             {
                 Shape shape = _shapes.GetObject(i);
@@ -414,7 +415,7 @@ namespace OOP_Lab4
             if (group.GetCount() < 2)
                 return;
 
-            // Сохраняем порядок детей. Группа займёт место верхней из выбранных фигур.
+            //формирует новое содержимое рабочего поля
             ShapeStorage result = new ShapeStorage();
             for (int i = 0; i < _shapes.GetCount(); i++)
             {
