@@ -475,9 +475,6 @@ namespace OOP_Lab4
             {
                 dialog.Filter = "Текстовый рисунок (*.txt)|*.txt";
                 dialog.DefaultExt = "txt";
-                if (dialog.ShowDialog(this) != DialogResult.OK)
-                    return;
-
                 try
                 {
                     using (StreamWriter writer = new StreamWriter(dialog.FileName, false, Encoding.UTF8))
