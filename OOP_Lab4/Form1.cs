@@ -1,4 +1,5 @@
-﻿using OOP_Lab4_VisualEditor;
+﻿using System.Collections.Generic;
+using OOP_Lab4_VisualEditor;
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
@@ -22,16 +23,104 @@ namespace OOP_Lab4
         private const int MOVE_STEP = 6;
         private const int RESIZE_STEP = 6;
 
+        private ShapeTree _tree = new ShapeTree();
+        private List<Arrow> _arrows = new List<Arrow>();
+        private ToolStripButton _link = new ToolStripButton("Стрелка");
+        private Shape _start;
+
         public Form1()
         {
             InitializeComponent();
 
-            this.Text = "Л.Р. 6 — Группировка и сохранение";
+            this.Text = "Л.Р. 7 — Дерево объектов и подписка";
             this.MinimumSize = new Size(MIN_WIDTH, MIN_HEIGHT);
             this.KeyPreview = true;
 
             SetupMenusAndToolbar();
+            _tree.Dock = DockStyle.Right;
+            _tree.Width = 175;
+            Controls.Add(_tree);
+            Controls.SetChildIndex(_tree, 1);
+            _tree.NodeMouseClick += TreeClick;
+            _tree.Bind(_shapes);
+
+            _link.CheckOnClick = true;
+            _link.Click += ToggleArrow;
+            toolStrip1.Items.Add(_link);
             SetupCanvasEvents();
+        }
+
+        private void RefreshScene()
+        {
+            _shapes.Notify();
+            pictureBox1.Invalidate();
+        }
+
+        private void SetStorage(ShapeStorage storage)
+        {
+            CancelArrow();
+            _shapes = storage;
+            Arrow.RemoveMissing(_arrows, _shapes.AllObjects());
+            _tree.Bind(_shapes);
+        }
+
+        private void CancelArrow()
+        {
+            _start = null;
+            _link.Checked = false;
+            _link.Text = "Стрелка";
+        }
+
+        private void ToggleArrow(object sender, EventArgs e)
+        {
+            _start = null;
+            _link.Text = _link.Checked ? "Откуда?" : "Стрелка";
+        }
+
+        private void PickEnd(Shape shape)
+        {
+            if (shape == null) return;
+            if (_start == null)
+            {
+                _start = shape;
+                _link.Text = "Куда?";
+                return;
+            }
+
+            Arrow.Connect(_arrows, _start, shape);
+            CancelArrow();
+            RefreshScene();
+        }
+
+        private void TreeClick(object sender, TreeNodeMouseClickEventArgs e)
+        {
+            if (e.Button != MouseButtons.Left) return;
+            if ((_tree.HitTest(e.Location).Location & TreeViewHitTestLocations.PlusMinus) != 0)
+                return;
+            Shape shape = (Shape)e.Node.Tag;
+            if (_link.Checked)
+            {
+                PickEnd(shape);
+                return;
+            }
+
+            bool ctrl = (ModifierKeys & Keys.Control) != 0;
+            if (!ctrl) DeselectAll();
+            else
+            {
+                // При снятии выделения с ребёнка группа уже не выделена целиком.
+                TreeNode parent = e.Node.Parent;
+                if (shape.GetSelected())
+                {
+                    while (parent != null)
+                    {
+                        ((Shape)parent.Tag).SetOwnSelection(false);
+                        parent = parent.Parent;
+                    }
+                }
+            }
+            shape.SetSelected(!shape.GetSelected());
+            RefreshScene();
         }
 
         private void SetupMenusAndToolbar()
@@ -118,6 +207,7 @@ namespace OOP_Lab4
         private void OnShapeToolClick(object sender, EventArgs e)
         {
             ToolStripItem clickedItem = (ToolStripItem)sender;
+            CancelArrow();
             _currentShapeType = (ShapeType)clickedItem.Tag;
             UpdateToolbarSelection();
         }
@@ -170,6 +260,8 @@ namespace OOP_Lab4
             {
                 _shapes.GetObject(i).Draw(e.Graphics);
             }
+            foreach (Arrow arrow in _arrows)
+                arrow.Draw(e.Graphics);
         }
 
         private void PictureBox1_MouseDown(object sender, MouseEventArgs e)
@@ -186,6 +278,12 @@ namespace OOP_Lab4
                     clickedShape = _shapes.GetObject(i);
                     break;
                 }
+            }
+
+            if (_link.Checked)
+            {
+                PickEnd(clickedShape);
+                return;
             }
 
             if (clickedShape != null)
@@ -212,7 +310,7 @@ namespace OOP_Lab4
                 _shapes.Add(newShape);
             }
 
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         private Shape CreateShape(int x, int y)
@@ -236,7 +334,7 @@ namespace OOP_Lab4
             {
                 _shapes.GetObject(i).ClampToBounds(w, h);
             }
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
@@ -303,8 +401,9 @@ namespace OOP_Lab4
                     handled = true;
                     break;
                 case Keys.Escape:
+                    CancelArrow();
                     DeselectAll();
-                    pictureBox1.Invalidate();
+                    RefreshScene();
                     handled = true;
                     break;
             }
@@ -315,49 +414,33 @@ namespace OOP_Lab4
 
         private void MoveSelected(int dx, int dy, int maxW, int maxH)
         {
-            for (int i = 0; i < _shapes.GetCount(); i++)
-            {
-                Shape shape = _shapes.GetObject(i);
-                if (shape.GetSelected())
-                {
-                    shape.Move(dx, dy, maxW, maxH);
-                }
-            }
-            pictureBox1.Invalidate();
+            Shape.MoveTogether(_shapes.SelectedObjects(), dx, dy, maxW, maxH);
+            UpdateCanvasMinimum();
+            RefreshScene();
         }
 
         private void ResizeSelected(int dw, int dh, int maxW, int maxH)
         {
-            for (int i = 0; i < _shapes.GetCount(); i++)
-            {
-                Shape shape = _shapes.GetObject(i);
-                if (shape.GetSelected())
-                {
-                    shape.Resize(dw, dh, maxW, maxH);
-                }
-            }
+            foreach (Shape shape in _shapes.SelectedObjects())
+                shape.Resize(dw, dh, maxW, maxH);
             UpdateCanvasMinimum();
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         private void DeleteSelectedShapes()
         {
-            for (int i = _shapes.GetCount() - 1; i >= 0; i--)
-            {
-                if (_shapes.GetObject(i).GetSelected())
-                {
-                    _shapes.RemoveAt(i);
-                }
-            }
+            _shapes.DeleteSelected();
+            CancelArrow();
+            Arrow.RemoveMissing(_arrows, _shapes.AllObjects());
             UpdateCanvasMinimum();
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         private void ClearAllShapes()
         {
-            _shapes = new ShapeStorage();
+            SetStorage(new ShapeStorage());
             UpdateCanvasMinimum();
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         private void ChooseColor()
@@ -368,15 +451,9 @@ namespace OOP_Lab4
                 _currentColor = colorDialog1.Color;
                 _colorButton.BackColor = _currentColor;
 
-                for (int i = 0; i < _shapes.GetCount(); i++)
-                {
-                    Shape shape = _shapes.GetObject(i);
-                    if (shape.GetSelected())
-                    {
-                        shape.SetColor(_currentColor);
-                    }
-                }
-                pictureBox1.Invalidate();
+                foreach (Shape shape in _shapes.SelectedObjects())
+                    shape.SetColor(_currentColor);
+                RefreshScene();
             }
         }
 
@@ -386,7 +463,7 @@ namespace OOP_Lab4
             {
                 _shapes.GetObject(i).SetSelected(true);
             }
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         private void DeselectAll()
@@ -426,9 +503,9 @@ namespace OOP_Lab4
                     result.Add(group);
             }
             group.SetSelected(true);
-            _shapes = result;
+            SetStorage(result);
             UpdateCanvasMinimum();
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         private void UngroupSelected()
@@ -448,9 +525,9 @@ namespace OOP_Lab4
                 for (int j = 0; j < group.GetCount(); j++)
                     result.Add(group.GetChild(j));
             }
-            _shapes = result;
+            SetStorage(result);
             UpdateCanvasMinimum();
-            pictureBox1.Invalidate();
+            RefreshScene();
         }
 
         private void UpdateCanvasMinimum()
@@ -475,10 +552,16 @@ namespace OOP_Lab4
             {
                 dialog.Filter = "Текстовый рисунок (*.txt)|*.txt";
                 dialog.DefaultExt = "txt";
+                if (dialog.ShowDialog(this) != DialogResult.OK)
+                    return;
+
                 try
                 {
                     using (StreamWriter writer = new StreamWriter(dialog.FileName, false, Encoding.UTF8))
+                    {
                         _shapes.Save(writer);
+                        Arrow.Save(writer, _arrows, _shapes.AllObjects());
+                    }
                 }
                 catch (Exception ex)
                 {
@@ -496,11 +579,13 @@ namespace OOP_Lab4
                     return;
 
                 ShapeStorage loaded;
+                List<Arrow> arrows;
                 try
                 {
                     using (StreamReader reader = new StreamReader(dialog.FileName, Encoding.UTF8))
                     {
                         loaded = ShapeStorage.Load(reader, _factory);
+                        arrows = Arrow.Load(reader, loaded.AllObjects());
                         if (!string.IsNullOrWhiteSpace(reader.ReadToEnd()))
                             throw new FormatException("В конце файла найдены лишние данные.");
                     }
@@ -514,7 +599,8 @@ namespace OOP_Lab4
                 // Сначала расширяем поле, если это нужно для сохранённых координат.
                 FitLoadedCanvas(loaded);
                 // Подменяем текущий контейнер только после успешного чтения файла.
-                _shapes = loaded;
+                _arrows = arrows;
+                SetStorage(loaded);
                 UpdateCanvasMinimum();
                 ClampShapesToCanvas();
             }

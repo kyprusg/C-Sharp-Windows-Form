@@ -15,6 +15,13 @@ namespace OOP_Lab4_VisualEditor
 
         public int GetCount() { return _count; }
 
+        public event Action Changed;
+
+        public void Notify()
+        {
+            if (Changed != null) Changed();
+        }
+
         public void Add(T item)
         {
             if (_count == _items.Length)
@@ -24,6 +31,7 @@ namespace OOP_Lab4_VisualEditor
 
             _items[_count] = item;
             _count++;
+            Notify();
         }
 
         public T GetObject(int index) { return _items[index]; }
@@ -33,6 +41,7 @@ namespace OOP_Lab4_VisualEditor
             if (index >= 0 && index < _count)
             {
                 _items[index] = item;
+                Notify();
             }
         }
 
@@ -44,6 +53,7 @@ namespace OOP_Lab4_VisualEditor
             }
             _items[_count - 1] = default(T);
             _count--;
+            Notify();
         }
 
         private void Resize(int newCapacity)
