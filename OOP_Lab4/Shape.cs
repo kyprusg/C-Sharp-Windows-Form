@@ -1,4 +1,5 @@
-﻿using System;
+﻿using System.Collections.Generic;
+using System;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -25,6 +26,7 @@ namespace OOP_Lab4_VisualEditor
             _color = color;
         }
 
+        internal void SetOwnSelection(bool selected) { _isSelected = selected; }
         public bool GetSelected() { return _isSelected; }
         public virtual void SetSelected(bool selected) { _isSelected = selected; }
         public Color GetColor()
@@ -58,14 +60,41 @@ namespace OOP_Lab4_VisualEditor
                    bounds.Right <= maxWidth && bounds.Bottom <= maxHeight;
         }
 
+        internal event Action<List<Shape>> Moving;
+
         public bool Move(int dx, int dy, int maxWidth, int maxHeight)
         {
-            Rectangle bounds = GetBounds();
-            bounds.Offset(dx, dy);
-            if (!Fits(bounds, maxWidth, maxHeight))
-                return false;
+            List<Shape> plan = new List<Shape>();
+            plan.Add(this);
+            return MoveTogether(plan, dx, dy, maxWidth, maxHeight);
+        }
 
-            Translate(dx, dy);
+        // Каждый объект попадает в план сдвига только один раз.
+        internal static bool MoveTogether(List<Shape> plan, int dx, int dy, int maxW, int maxH)
+        {
+            for (int i = 0; i < plan.Count; i++)
+            {
+                Shape shape = plan[i];
+                Rectangle bounds = shape.GetBounds();
+                bounds.Offset(dx, dy);
+                if (!Fits(bounds, maxW, maxH)) return false;
+
+                Group group = shape as Group;
+                if (group != null)
+                {
+                    for (int j = 0; j < group.GetCount(); j++)
+                    {
+                        Shape child = group.GetChild(j);
+                        if (!plan.Contains(child)) plan.Add(child);
+                    }
+                }
+                if (shape.Moving != null) shape.Moving(plan);
+            }
+
+            // Дети группы уже в плане. Их нельзя сдвигать повторно через группу.
+            foreach (Shape shape in plan)
+                if (!(shape is Group))
+                    shape.Translate(dx, dy);
             return true;
         }
 

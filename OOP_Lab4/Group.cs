@@ -10,6 +10,11 @@ namespace OOP_Lab4_VisualEditor
 
         internal Group() : base(0, 0, 0, 0, Color.Empty) { }
 
+        internal void DeleteSelectedChildren()
+        {
+            _children.DeleteSelected();
+        }
+
         public int GetCount() { return _children.GetCount(); }
         public Shape GetChild(int index) { return _children.GetObject(index); }
         public void Add(Shape child) { _children.Add(child); }
